@@ -51,15 +51,35 @@ async function burnBlurs(croppedUrl: string, rects: Rect[], fileName: string): P
   ctx.drawImage(img, 0, 0);
 
   for (const r of rects) {
-    // Raio proporcional ao tamanho da área, com piso — borrão fraco demais
-    // em área grande não esconde nada.
-    const radius = Math.max(12, Math.min(r.w, r.h) / 4);
+    // Recorta o retângulo aos limites da imagem (um arraste na borda pode
+    // passar do tamanho) e usa inteiros — canvas não gosta de fração aqui.
+    const x = Math.max(0, Math.round(r.x));
+    const y = Math.max(0, Math.round(r.y));
+    const w = Math.min(canvas.width - x, Math.round(r.w));
+    const h = Math.min(canvas.height - y, Math.round(r.h));
+    if (w <= 0 || h <= 0) continue;
+
+    // Borrão SEM ctx.filter (de propósito): o filtro de canvas é ignorado no
+    // Safari/iOS mais antigo e em alguns WebViews — ali a foto subia NÍTIDA.
+    // Em vez disso, encolhe muito a região e reamplia com suavização: o
+    // resultado é um borrão forte que funciona em qualquer navegador. Quanto
+    // menor o intermediário, mais forte o borrão; mira ~12px no menor lado.
+    const minDim = Math.min(w, h);
+    const factor = Math.min(0.5, 12 / minDim);
+    const tw = Math.max(1, Math.round(w * factor));
+    const th = Math.max(1, Math.round(h * factor));
+
+    const tmp = document.createElement("canvas");
+    tmp.width = tw;
+    tmp.height = th;
+    const tctx = tmp.getContext("2d")!;
+    tctx.imageSmoothingEnabled = true;
+    tctx.drawImage(canvas, x, y, w, h, 0, 0, tw, th); // região -> pequena
+
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(r.x, r.y, r.w, r.h);
-    ctx.clip();
-    ctx.filter = `blur(${radius}px)`;
-    ctx.drawImage(img, 0, 0); // redesenha borrado, recortado no retângulo
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(tmp, 0, 0, tw, th, x, y, w, h); // pequena -> de volta, borrada
     ctx.restore();
   }
 
