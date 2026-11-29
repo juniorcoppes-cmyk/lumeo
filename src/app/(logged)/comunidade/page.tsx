@@ -49,6 +49,15 @@ export default async function ComunidadePage({
     );
   }
 
+  // Total de participantes — só pra admin. A própria função no banco barra
+  // quem não é admin (devolve null), então chamar aqui não vaza nada; só
+  // chamamos pra admin pra poupar uma consulta pros demais.
+  let totalMembros: number | null = null;
+  if (viewerProfile?.is_admin) {
+    const { data: total } = await supabase.rpc("community_member_count");
+    totalMembros = typeof total === "number" ? total : null;
+  }
+
   const { data: people } = await supabase.rpc("browse_verified_users", {
     p_max_distance_km: max_distance_km ? Number(max_distance_km) : null,
     p_profile_filter: profile_filter || null,
@@ -73,6 +82,14 @@ export default async function ComunidadePage({
         Outros usuários verificados da plataforma. Quem ativa o modo de
         navegação discreta no perfil não aparece aqui.
       </p>
+
+      {totalMembros !== null && (
+        <div className="mt-4 rounded-2xl border border-accent/40 bg-accent-soft/40 p-3 text-sm text-foreground">
+          <strong className="text-foreground">{totalMembros}</strong>{" "}
+          {totalMembros === 1 ? "participante" : "participantes"} na comunidade.{" "}
+          <span className="text-muted">(visível só para a administração)</span>
+        </div>
+      )}
 
       <Link href="/comunidade/combinam" className="btn-primary mt-4 inline-block">
         ✨ Quem combina com vocês

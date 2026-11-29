@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 // Curtida e comentários embaixo de cada post do feed.
 //
@@ -164,7 +165,12 @@ function Linha({
     // div, não p: o botão de apagar é um <form>, e form dentro de p é HTML
     // inválido — o React remonta a árvore e dá erro de hidratação.
     <div className="flex flex-wrap items-baseline gap-x-2">
-      <span className="font-medium text-foreground">{c.author_name}</span>
+      <Link
+        href={`/perfil/${c.author_id}`}
+        className="font-medium text-foreground no-underline hover:text-accent"
+      >
+        {c.author_name}
+      </Link>
       <span className="text-foreground/90">{c.content}</span>
       <span className="text-xs text-muted">{quandoFoi(c.created_at)}</span>
       {(c.author_id === meuId || souDono) && (

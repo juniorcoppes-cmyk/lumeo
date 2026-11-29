@@ -9,6 +9,7 @@ import { PinLockGate } from "@/components/PinLockGate";
 import { SponsorGate } from "@/components/SponsorGate";
 import { PrimaryNav } from "@/components/PrimaryNav";
 import {
+  BellIcon,
   CalendarIcon,
   FeedIcon,
   HomeIcon,
@@ -84,6 +85,12 @@ export default async function LoggedLayout({
       icon: <MessageIcon />,
       badge: (unreadMessages as number | null) ?? 0,
     },
+    {
+      href: "/notificacoes",
+      label: "Avisos",
+      icon: <BellIcon />,
+      badge: unreadNotifications ?? 0,
+    },
     { href: "/perfil", label: "Perfil", icon: <UserIcon /> },
   ];
 
@@ -103,14 +110,6 @@ export default async function LoggedLayout({
       <div className="pb-24">{children}</div>
 
       <footer className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-line bg-surface px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 text-xs">
-        <Link href="/notificacoes" className="text-foreground no-underline hover:text-accent">
-          Notificações
-          {!!unreadNotifications && (
-            <span className="ml-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-semibold text-on-accent">
-              {unreadNotifications}
-            </span>
-          )}
-        </Link>
         <Link href="/assinatura" className="text-foreground no-underline hover:text-accent">
           Assinatura
         </Link>

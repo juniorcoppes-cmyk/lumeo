@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { addPhotoComment, deletePhotoComment } from "@/lib/photo-comments-actions";
 import { togglePhotoLike } from "@/lib/photo-likes-actions";
 
@@ -161,8 +162,13 @@ export function PhotoGallery({
               <ul className="flex flex-col gap-2">
                 {(commentsByPhoto[openPhoto.id] ?? []).map((c) => (
                   <li key={c.id} className="text-sm">
-                    <span className="font-medium">{c.author_name}: </span>
-                    <span>{c.content}</span>
+                    <Link
+                      href={`/perfil/${c.author_id}`}
+                      className="font-medium text-foreground no-underline hover:text-accent"
+                    >
+                      {c.author_name}
+                    </Link>
+                    <span>: {c.content}</span>
                     {(c.author_id === currentUserId || photoOwnerId === currentUserId) && (
                       <form action={deletePhotoComment} className="inline">
                         <input type="hidden" name="comment_id" value={c.id} />
