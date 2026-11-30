@@ -32,6 +32,41 @@ export async function inscrever(formData: FormData) {
     );
   }
 
+  // Se veio de um convite, confirmar presença também aceita o convite (some do
+  // Início) e marca o aviso como lido — pra não ficar duas confirmações soltas.
+  const { data: inv } = await supabase
+    .from("event_invites")
+    .select("id, status")
+    .eq("event_id", eventId)
+    .eq("invitee_id", user.id)
+    .maybeSingle();
+  if (inv?.id && inv.status !== "accepted") {
+    await supabase.rpc("respond_invite", { p_invite_id: inv.id, p_status: "accepted" });
+    await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", user.id)
+      .eq("type", "event_invite")
+      .eq("related_event_id", eventId)
+      .is("read_at", null);
+  }
+
+  revalidatePath(`/eventos/${eventId}`);
+}
+
+// Cancelar a própria presença (apaga a inscrição; dá pra confirmar de novo).
+export async function cancelarPresenca(formData: FormData) {
+  const eventId = formData.get("event_id") as string;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("cancelar_presenca", { p_event_id: eventId });
+  if (error) {
+    console.error("cancelar_presenca falhou:", error.message);
+  }
   revalidatePath(`/eventos/${eventId}`);
 }
 

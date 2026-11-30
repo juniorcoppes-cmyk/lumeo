@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/supabase/get-user";
 import { effectiveSubscriptionStatus } from "@/lib/subscription";
 import {
+  cancelarPresenca,
   convidarComunidade,
   convidarPerfil,
   convidarPorSelo,
@@ -129,10 +130,16 @@ export default async function EventoDetalhePage({
   // A RPC já restringe a lista a quem também está confirmado no mesmo
   // evento (ver confirmed_attendees_for_event) — não expõe presença pra
   // quem só está navegando/não confirmou.
-  const { data: attendees } =
-    registration?.status === "confirmed"
-      ? await supabase.rpc("confirmed_attendees_for_event", { p_event_id: id })
-      : { data: [] };
+  // Lista de confirmados visível a QUALQUER verificado (conta + nomes).
+  const { data: confirmadosRaw } = canRegister
+    ? await supabase.rpc("event_confirmed_attendees", { p_event_id: id })
+    : { data: [] };
+  const confirmados = (confirmadosRaw ?? []) as {
+    user_id: string;
+    name: string;
+    verification_badge_id: string | null;
+  }[];
+  const confirmado = registration?.status === "confirmed";
 
   // Presença AO VIVO: quem já fez check-in, visível a qualquer verificado, só
   // durante a janela do evento. A RPC pode não existir ainda (antes da
@@ -215,69 +222,53 @@ export default async function EventoDetalhePage({
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
-      {receivedInvite && (
-        <div className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft/40 p-4">
-          {receivedInvite.status === "accepted" ? (
-            <p className="text-sm font-medium text-green-400">
-              ✓ Você confirmou presença neste evento.
+      {/* UM lugar só pra confirmar presença — antes havia blocos sobrepostos
+          (convite + status + "confirmar vaga") e a pessoa não sabia onde clicar. */}
+      {canRegister ? (
+        confirmado ? (
+          <div className="mt-6 rounded-2xl border border-green-700/50 bg-green-900/20 p-4">
+            <p className="text-sm font-medium text-green-300">
+              ✓ Presença confirmada! Você está na lista deste evento.
             </p>
-          ) : (
-            <>
-              <p className="text-sm text-foreground">
-                Você foi convidado para este evento.
+            <form action={cancelarPresenca} className="mt-2">
+              <input type="hidden" name="event_id" value={event.id} />
+              <button type="submit" className="text-xs text-red-400 hover:underline">
+                Cancelar presença
+              </button>
+            </form>
+          </div>
+        ) : (
+          <div className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft/40 p-4">
+            {receivedInvite && receivedInvite.status !== "declined" && (
+              <p className="text-sm text-foreground">Você foi convidado para este evento. 🎉</p>
+            )}
+            {isFull && (
+              <p className="mt-1 text-sm text-on-accent-soft">
+                Evento lotado — sua confirmação entra na lista de espera.
               </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                <form action={responderConvite}>
-                  <input type="hidden" name="event_id" value={event.id} />
-                  <input type="hidden" name="invite_id" value={receivedInvite.id} />
-                  <input type="hidden" name="status" value="accepted" />
-                  <button type="submit" className="btn-primary">Confirmar presença</button>
-                </form>
+            )}
+            <div className="mt-2 flex flex-wrap gap-2">
+              <form action={inscrever}>
+                <input type="hidden" name="event_id" value={event.id} />
+                <button type="submit" className="btn-primary">
+                  {isFull ? "Entrar na lista de espera" : "Confirmar presença"}
+                </button>
+              </form>
+              {receivedInvite && receivedInvite.status === "sent" && (
                 <form action={responderConvite}>
                   <input type="hidden" name="event_id" value={event.id} />
                   <input type="hidden" name="invite_id" value={receivedInvite.id} />
                   <input type="hidden" name="status" value="declined" />
-                  <button type="submit" className="btn-secondary">Ignorar</button>
+                  <button type="submit" className="btn-secondary">Ignorar convite</button>
                 </form>
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {registration ? (
-        <div className="mt-6 text-sm text-muted">
-          <p>
-            Sua inscrição está: <strong className="text-foreground">{registration.status}</strong>
-            {registration.payment_status !== "not_required" && (
-              <> · pagamento: <strong className="text-foreground">{registration.payment_status}</strong></>
-            )}
-          </p>
-          {registration.payment_url && registration.payment_status === "pending" && (
-            <a href={registration.payment_url} target="_blank" rel="noreferrer">
-              Finalizar pagamento
-            </a>
-          )}
-        </div>
-      ) : canRegister ? (
-        <form action={inscrever} className="mt-6 flex flex-col gap-3">
-          {isFull && (
-            <p className="text-sm text-on-accent-soft">
-              Evento lotado —{" "}
-              {isPlusActive
-                ? "como assinante Plus, sua inscrição entra na lista de prioridade: se abrir uma vaga, você é chamado primeiro."
-                : "sua inscrição entra na lista de espera. Assinantes Plus têm prioridade quando abre uma vaga."}
-            </p>
-          )}
-          <input type="hidden" name="event_id" value={event.id} />
-          <button type="submit" className="btn-primary self-start">
-            {isFull ? "Entrar na lista de espera" : "Confirmar vaga"}
-          </button>
-        </form>
+              )}
+            </div>
+          </div>
+        )
       ) : (
         <p className="mt-6 text-sm text-muted">
           Sua verificação de identidade ainda não foi aprovada — isso é
-          necessário antes de se inscrever em um evento.
+          necessário antes de confirmar presença em um evento.
         </p>
       )}
 
@@ -339,28 +330,28 @@ export default async function EventoDetalhePage({
         </div>
       )}
 
-      {attendees && attendees.length > 0 && (
-        <div className="mt-10 border-t border-line pt-6">
-          <h2 className="text-lg">Quem já confirmou presença</h2>
+      <div className="mt-10 border-t border-line pt-6">
+        <h2 className="text-lg">
+          Confirmados{" "}
+          <span className="text-base font-normal text-muted">({confirmados.length})</span>
+        </h2>
+        {confirmados.length > 0 ? (
           <ul className="mt-3 flex flex-col gap-2">
-            {attendees.map(
-              (attendee: {
-                id: string;
-                name: string;
-                verification_badge_id: string | null;
-                experience_level: string | null;
-              }) => (
-                <li key={attendee.id} className="flex items-center gap-2">
-                  <Link href={`/perfil/${attendee.id}`} className="text-sm font-medium no-underline text-foreground hover:text-accent">
-                    {attendee.name}
-                  </Link>
-                  <ExperienceBadge level={attendee.experience_level} />
-                </li>
-              ),
-            )}
+            {confirmados.map((c) => (
+              <li key={c.user_id} className="flex items-center gap-2">
+                <Link
+                  href={`/perfil/${c.user_id}`}
+                  className="text-sm font-medium no-underline text-foreground hover:text-accent"
+                >
+                  {c.name}
+                </Link>
+              </li>
+            ))}
           </ul>
-        </div>
-      )}
+        ) : (
+          <p className="mt-2 text-sm text-muted">Ninguém confirmou presença ainda.</p>
+        )}
+      </div>
 
       {profile?.is_admin && (
         <div className="mt-10 border-t border-line pt-6">
