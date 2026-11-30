@@ -21,9 +21,10 @@
 
 begin;
 
--- Coluna pra identificar o post do aviso (nullable; sem backfill).
+-- Coluna pra identificar o post do aviso (nullable; sem backfill). Cascade:
+-- post apagado leva junto os avisos que apontam pra ele (nada de aviso órfão).
 alter table notifications add column if not exists related_post_id uuid
-  references timeline_posts (id) on delete set null;
+  references timeline_posts (id) on delete cascade;
 
 -- Abrir os tipos. A constraint ANTIGA já limitava a 'photo_comment', então a
 -- tabela só contém esse tipo — trocar pela lista ampliada não falha.
@@ -45,7 +46,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare v_owner_id uuid; v_author_name text; v_reply_to_author uuid;
 begin
   select user_id into v_owner_id from profile_photos where id = new.photo_id;
-  select coalesce(name, 'Alguém') into v_author_name from users where id = new.author_id;
+  select coalesce(nullif(trim(name),''),'Alguém') into v_author_name from users where id = new.author_id;
 
   if v_owner_id is not null and v_owner_id <> new.author_id then
     insert into notifications (user_id, type, content, related_photo_id, related_user_id)
@@ -80,7 +81,7 @@ begin
          and related_user_id = new.user_id and related_photo_id = new.photo_id
          and read_at is null
      ) then
-    select coalesce(name, 'Alguém') into v_author_name from users where id = new.user_id;
+    select coalesce(nullif(trim(name),''),'Alguém') into v_author_name from users where id = new.user_id;
     insert into notifications (user_id, type, content, related_photo_id, related_user_id)
     values (v_owner_id, 'photo_like', v_author_name || ' curtiu sua foto',
             new.photo_id, new.user_id);
@@ -98,7 +99,7 @@ returns trigger language plpgsql security definer set search_path = public as $$
 declare v_owner_id uuid; v_author_name text; v_reply_to_author uuid;
 begin
   select user_id into v_owner_id from timeline_posts where id = new.post_id;
-  select coalesce(name, 'Alguém') into v_author_name from users where id = new.author_id;
+  select coalesce(nullif(trim(name),''),'Alguém') into v_author_name from users where id = new.author_id;
 
   if v_owner_id is not null and v_owner_id <> new.author_id then
     insert into notifications (user_id, type, content, related_user_id, related_post_id)
@@ -137,7 +138,7 @@ begin
          and related_user_id = new.user_id and related_post_id = new.post_id
          and read_at is null
      ) then
-    select coalesce(name, 'Alguém') into v_author_name from users where id = new.user_id;
+    select coalesce(nullif(trim(name),''),'Alguém') into v_author_name from users where id = new.user_id;
     insert into notifications (user_id, type, content, related_user_id, related_post_id)
     values (v_owner_id, 'post_like', v_author_name || ' curtiu seu post',
             new.user_id, new.post_id);
