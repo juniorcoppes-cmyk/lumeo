@@ -196,7 +196,9 @@ export default async function FeedPage({
       ) : (
         <ul className="mt-8 flex flex-col gap-4">
           {posts.map((post) => (
-            <li key={post.id} className="card">
+            // id/scroll-mt: a notificação de post leva a /feed#post-<id> e o
+            // navegador rola até aqui; a margem evita que o cabeçalho cubra o post.
+            <li key={post.id} id={`post-${post.id}`} className="card scroll-mt-24">
               <div className="flex items-center justify-between gap-2 text-sm">
                 <div className="flex min-w-0 items-center gap-2">
                   {post.avatarUrl ? (

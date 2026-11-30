@@ -13,9 +13,22 @@ export default async function NotificacoesPage() {
 
   const { data: notifications } = await supabase
     .from("notifications")
-    .select("id, type, content, related_user_id, read_at, created_at")
+    .select("id, type, content, related_user_id, related_post_id, read_at, created_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
+
+  // Pra onde cada aviso leva ao ser tocado:
+  // - se é de um POST (tem related_post_id), vai pro feed já rolando até ele;
+  // - senão, se há alguém relacionado, vai pro perfil de quem interagiu;
+  // - senão, não vira link.
+  function destino(n: {
+    related_post_id: string | null;
+    related_user_id: string | null;
+  }): string | null {
+    if (n.related_post_id) return `/feed#post-${n.related_post_id}`;
+    if (n.related_user_id) return `/perfil/${n.related_user_id}`;
+    return null;
+  }
 
   // Mesmo padrão de /chat/[id]: marca como lida ao abrir a página, direto
   // no carregamento (não precisa de botão separado).
@@ -30,13 +43,15 @@ export default async function NotificacoesPage() {
       <h1 className="text-2xl">Notificações</h1>
 
       <ul className="mt-6 flex flex-col gap-2">
-        {notifications?.map((n) => (
+        {notifications?.map((n) => {
+          const href = destino(n);
+          return (
           <li
             key={n.id}
             className={`card text-sm ${!n.read_at ? "font-bold" : ""}`}
           >
-            {n.related_user_id ? (
-              <Link href={`/perfil/${n.related_user_id}`}>
+            {href ? (
+              <Link href={href}>
                 {n.content}
               </Link>
             ) : (
@@ -46,7 +61,8 @@ export default async function NotificacoesPage() {
               {formatarDataHora(n.created_at)}
             </span>
           </li>
-        ))}
+          );
+        })}
         {notifications?.length === 0 && (
           <p className="text-muted">Nenhuma notificação ainda.</p>
         )}
