@@ -63,7 +63,6 @@ export default async function EventoDetalhePage({
   // desta página (era o gargalo de performance percebido pelo fundador).
   const [
     { data: profile },
-    { data: billing },
     { data: registration },
     { count: confirmedCount },
     { data: subscription },
@@ -75,7 +74,6 @@ export default async function EventoDetalhePage({
       .select("verification_badge_id, is_admin, is_support_channel")
       .eq("id", user.id)
       .single(),
-    supabase.from("billing_profiles").select("cpf_cnpj").eq("user_id", user.id).maybeSingle(),
     supabase
       .from("event_registrations")
       .select("status, payment_status, payment_url, checked_in_at")
@@ -272,15 +270,6 @@ export default async function EventoDetalhePage({
             </p>
           )}
           <input type="hidden" name="event_id" value={event.id} />
-          {Number(event.price) > 0 && !billing?.cpf_cnpj && (
-            <input
-              type="text"
-              name="cpf_cnpj"
-              placeholder="CPF"
-              required
-              className="input w-full max-w-xs text-sm"
-            />
-          )}
           <button type="submit" className="btn-primary self-start">
             {isFull ? "Entrar na lista de espera" : "Confirmar vaga"}
           </button>
