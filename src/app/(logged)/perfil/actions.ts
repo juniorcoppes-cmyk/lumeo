@@ -346,11 +346,25 @@ export async function respondPhotoRequest(formData: FormData) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  await supabase
+  const { data: req } = await supabase
     .from("photo_access_requests")
     .update({ status: decision, responded_at: new Date().toISOString() })
     .eq("id", requestId)
-    .eq("owner_id", user.id);
+    .eq("owner_id", user.id)
+    .select("requester_id")
+    .maybeSingle();
+
+  // Respondeu (aprovou ou recusou) → marca o aviso "pediu pra ver suas fotos"
+  // como lido, pra não ficar contando no sino depois de resolvido.
+  if (req?.requester_id) {
+    await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", user.id)
+      .eq("type", "photo_request")
+      .eq("related_user_id", req.requester_id)
+      .is("read_at", null);
+  }
 
   revalidatePath("/perfil");
 }
