@@ -127,6 +127,20 @@ export default async function EventoDetalhePage({
       ? await supabase.rpc("confirmed_attendees_for_event", { p_event_id: id })
       : { data: [] };
 
+  // Presença AO VIVO: quem já fez check-in, visível a qualquer verificado, só
+  // durante a janela do evento. A RPC pode não existir ainda (antes da
+  // migração); nesse caso vem vazio e a seção simplesmente não aparece.
+  const { data: presentesAgora } =
+    canRegister && checkinOpen
+      ? await supabase.rpc("event_present_now", { p_event_id: id })
+      : { data: [] };
+  const presentes = (presentesAgora ?? []) as {
+    user_id: string;
+    name: string;
+    verification_badge_id: string | null;
+    checked_in_at: string;
+  }[];
+
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       {storyUrl.data?.signedUrl && (
@@ -252,6 +266,28 @@ export default async function EventoDetalhePage({
               Ver lista de presença
             </Link>
           )}
+        </div>
+      )}
+
+      {checkinOpen && presentes.length > 0 && (
+        <div className="mt-10 border-t border-line pt-6">
+          <h2 className="text-lg text-green-400">No local agora</h2>
+          <p className="mt-1 text-sm text-muted">
+            Quem já fez check-in neste evento.
+          </p>
+          <ul className="mt-3 flex flex-col gap-2">
+            {presentes.map((p) => (
+              <li key={p.user_id} className="flex items-center justify-between gap-2">
+                <Link
+                  href={`/perfil/${p.user_id}`}
+                  className="text-sm font-medium text-foreground no-underline hover:text-accent"
+                >
+                  {p.name}
+                </Link>
+                <span className="text-xs text-green-400">✓ presente</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

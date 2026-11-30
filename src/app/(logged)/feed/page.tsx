@@ -127,7 +127,7 @@ export default async function FeedPage({
   const ids = posts.map((p) => p.id);
   const [{ data: curtidasRaw }, { data: comentariosRaw }] = await Promise.all([
     ids.length
-      ? supabase.from("post_likes").select("post_id, user_id").in("post_id", ids)
+      ? supabase.from("post_likes").select("post_id, user_id, autor:users(name)").in("post_id", ids)
       : Promise.resolve({ data: [] as { post_id: string; user_id: string }[] }),
     ids.length
       ? supabase
@@ -139,12 +139,23 @@ export default async function FeedPage({
   ]);
 
   const curtidas = new Map<string, { total: number; eu: boolean }>();
-  for (const l of (curtidasRaw ?? []) as { post_id: string; user_id: string }[]) {
-    const atual = curtidas.get(l.post_id) ?? { total: 0, eu: false };
-    curtidas.set(l.post_id, {
-      total: atual.total + 1,
-      eu: atual.eu || l.user_id === user.id,
-    });
+  // Quem curtiu cada post (pedido do dono: ver quem curtiu). O post_likes só é
+  // legível pra quem já pode ver o post (mesma regra do feed), então mostrar os
+  // nomes aqui não vaza nada além do que a pessoa já alcança.
+  const curtidores = new Map<string, { id: string; name: string }[]>();
+  for (const l of (curtidasRaw ?? []) as Record<string, unknown>[]) {
+    const postId = l.post_id as string;
+    const uid = l.user_id as string;
+    const autor = Array.isArray(l.autor) ? l.autor[0] : l.autor;
+    const nome = ((autor as { name?: string } | null)?.name ?? "Alguém") as string;
+
+    const atual = curtidas.get(postId) ?? { total: 0, eu: false };
+    curtidas.set(postId, { total: atual.total + 1, eu: atual.eu || uid === user.id });
+
+    const nomes = curtidores.get(postId);
+    const entrada = { id: uid, name: uid === user.id ? "Você" : nome };
+    if (nomes) nomes.push(entrada);
+    else curtidores.set(postId, [entrada]);
   }
 
   const comentarios = new Map<string, Comentario[]>();
@@ -258,6 +269,7 @@ export default async function FeedPage({
                 meuId={user.id}
                 curtidas={curtidas.get(post.id)?.total ?? 0}
                 curtiEu={curtidas.get(post.id)?.eu ?? false}
+                curtidores={curtidores.get(post.id) ?? []}
                 comentarios={comentarios.get(post.id) ?? []}
                 curtir={alternarCurtida}
                 comentar={comentarNoPost}

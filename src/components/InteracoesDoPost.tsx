@@ -37,6 +37,7 @@ export function InteracoesDoPost({
   meuId,
   curtidas,
   curtiEu,
+  curtidores = [],
   comentarios,
   curtir,
   comentar,
@@ -47,6 +48,7 @@ export function InteracoesDoPost({
   meuId: string;
   curtidas: number;
   curtiEu: boolean;
+  curtidores?: { id: string; name: string }[];
   comentarios: Comentario[];
   curtir: (formData: FormData) => void | Promise<void>;
   comentar: (formData: FormData) => void | Promise<void>;
@@ -54,6 +56,7 @@ export function InteracoesDoPost({
 }) {
   const [abertos, setAbertos] = useState(false);
   const [respondendo, setRespondendo] = useState<string | null>(null);
+  const [verCurtidas, setVerCurtidas] = useState(false);
 
   const primeiroNivel = comentarios.filter((c) => !c.reply_to);
   const respostasDe = (id: string) => comentarios.filter((c) => c.reply_to === id);
@@ -87,7 +90,37 @@ export function InteracoesDoPost({
               ? "esconder comentários"
               : `ver ${comentarios.length} ${comentarios.length === 1 ? "comentário" : "comentários"}`}
         </button>
+
+        {curtidores.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setVerCurtidas((v) => !v)}
+            className="text-muted hover:text-foreground"
+          >
+            {verCurtidas ? "esconder quem curtiu" : "quem curtiu"}
+          </button>
+        )}
       </div>
+
+      {verCurtidas && curtidores.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-x-2 gap-y-1 text-sm">
+          {curtidores.map((u, i) => (
+            <span key={u.id + i}>
+              {u.name === "Você" ? (
+                <span className="text-muted">Você</span>
+              ) : (
+                <Link
+                  href={`/perfil/${u.id}`}
+                  className="text-foreground no-underline hover:text-accent"
+                >
+                  {u.name}
+                </Link>
+              )}
+              {i < curtidores.length - 1 && <span className="text-muted">,</span>}
+            </span>
+          ))}
+        </div>
+      )}
 
       {abertos && (
         <div className="mt-3 flex flex-col gap-3">
