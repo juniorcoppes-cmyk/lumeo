@@ -88,6 +88,7 @@ begin
          select 1 from event_invites i
           where i.event_id = p_event_id and i.invitee_id = u.id
        )
+    on conflict do nothing
     returning 1
   )
   select count(*) into v_count from ins;
@@ -106,7 +107,8 @@ begin
    where not exists (
      select 1 from event_invites i
       where i.event_id = p_event_id and i.invitee_id = p_user_id
-   );
+   )
+  on conflict do nothing;
 end; $$;
 
 -- Desconvidar (remove o convite; o perfil volta a ser convidável).
