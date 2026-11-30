@@ -44,8 +44,8 @@ export default function ComoFuncionaPage() {
             suas fotos e dá a confirmação definitiva — e pode revogar o acesso
             se algo não estiver de acordo com as{" "}
             <Link href="/regras">regras da comunidade</Link>. O álbum precisa de
-            no mínimo 6 fotos; perfil casal precisa de pelo menos uma foto de
-            corpo inteiro de cada um dos dois.
+            pelo menos 2 fotos de corpo inteiro e 1 de rosto; no perfil casal, as
+            fotos de corpo precisam mostrar os dois.
           </p>
         </section>
 

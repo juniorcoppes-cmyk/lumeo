@@ -506,10 +506,10 @@ export default async function PerfilPage({
 
       <section className="mt-10 border-t border-line pt-6">
         <p className="rounded-xl border border-on-accent-soft/40 bg-on-accent-soft/10 p-3 text-xs text-on-accent-soft">
-          Sua verificação só é aprovada com no mínimo 6 fotos no álbum
-          (rosto + corpo somados).
+          Sua verificação só é aprovada com pelo menos 2 fotos de corpo inteiro
+          e 1 foto de rosto.
           {profile?.profile_type === "casal" &&
-            " Perfil casal também precisa de pelo menos uma foto de corpo inteiro de cada um dos dois — perfil com foto de só uma pessoa não é aceito."}
+            " No perfil casal, as fotos de corpo precisam mostrar os dois — perfil com foto de só uma pessoa não é aceito."}
         </p>
         <h2 className="mt-4 text-lg">Fotos — Rosto</h2>
         <p className="text-sm text-muted">

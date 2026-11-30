@@ -3,8 +3,12 @@ import { PhotoGallery } from "@/components/PhotoGallery";
 import { formatarDataHora } from "@/lib/datas";
 import { finalizeMembership } from "./actions";
 
-const MIN_TOTAL_PHOTOS = 6;
-const MIN_CORPO_PHOTOS_CASAL = 2;
+// Mínimo pra confirmar (pedido do fundador, 29/11): pelo menos 2 fotos de
+// corpo inteiro e 1 de rosto, pra casal E solteiro. É só AVISO — o admin ainda
+// decide e pode confirmar mesmo assim (ele verifica visualmente que são as
+// pessoas do perfil, o que o sistema não consegue checar).
+const MIN_CORPO_PHOTOS = 2;
+const MIN_ROSTO_PHOTOS = 1;
 const REVIEW_WINDOW_HOURS = 48;
 
 export default async function AdminVerificacoesPage() {
@@ -35,11 +39,12 @@ export default async function AdminVerificacoesPage() {
 
       const totalPhotos = photosWithUrls.length;
       const corpoPhotos = photosWithUrls.filter((ph) => ph.category === "corpo").length;
+      const rostoPhotos = photosWithUrls.filter((ph) => ph.category === "rosto").length;
       const deadline = p.sponsor_responded_at
         ? new Date(new Date(p.sponsor_responded_at).getTime() + REVIEW_WINDOW_HOURS * 60 * 60 * 1000)
         : null;
 
-      return { ...p, photosWithUrls, totalPhotos, corpoPhotos, deadline };
+      return { ...p, photosWithUrls, totalPhotos, corpoPhotos, rostoPhotos, deadline };
     }),
   );
 
@@ -48,19 +53,18 @@ export default async function AdminVerificacoesPage() {
       <h1 className="text-2xl">Verificações</h1>
       <p className="mt-2 text-muted">
         Perfis com apadrinhamento aceito, já com acesso liberado, esperando a
-        confirmação definitiva em até {REVIEW_WINDOW_HOURS}h. Mínimo pra
-        confirmar: {MIN_TOTAL_PHOTOS} fotos no álbum no total; perfil casal
-        precisa de pelo menos {MIN_CORPO_PHOTOS_CASAL} fotos de corpo inteiro
-        — confirme visualmente que são as duas pessoas do casal, o sistema
-        não consegue checar isso sozinho.
+        confirmação definitiva em até {REVIEW_WINDOW_HOURS}h. Mínimo recomendado
+        pra confirmar: pelo menos {MIN_CORPO_PHOTOS} fotos de corpo inteiro e{" "}
+        {MIN_ROSTO_PHOTOS} de rosto — confirme visualmente que são as pessoas do
+        perfil (no casal, as duas), o sistema não consegue checar isso sozinho.
+        É só um aviso: você ainda pode confirmar mesmo assim.
       </p>
 
       <ul className="mt-6 flex flex-col gap-6">
         {withDetails.map((p) => {
-          const isCasal = p.profile_type === "casal";
-          const meetsTotal = p.totalPhotos >= MIN_TOTAL_PHOTOS;
-          const meetsCorpo = !isCasal || p.corpoPhotos >= MIN_CORPO_PHOTOS_CASAL;
-          const meetsMinimum = meetsTotal && meetsCorpo;
+          const meetsCorpo = p.corpoPhotos >= MIN_CORPO_PHOTOS;
+          const meetsRosto = p.rostoPhotos >= MIN_ROSTO_PHOTOS;
+          const meetsMinimum = meetsCorpo && meetsRosto;
           const sponsor = Array.isArray(p.users) ? p.users[0] : p.users;
           const overdue = p.deadline ? p.deadline.getTime() < Date.now() : false;
 
@@ -82,13 +86,11 @@ export default async function AdminVerificacoesPage() {
               {p.bio && <p className="mt-2 text-sm text-foreground/90">{p.bio}</p>}
 
               <p className={`mt-2 text-sm ${meetsMinimum ? "text-muted" : "text-red-400"}`}>
-                Álbum: {p.totalPhotos} foto(s) no total
-                {isCasal && ` · ${p.corpoPhotos} de corpo inteiro`}
+                Álbum: {p.totalPhotos} foto(s) · {p.corpoPhotos} de corpo · {p.rostoPhotos} de rosto
                 {!meetsMinimum && (
                   <>
                     {" "}
-                    — abaixo do mínimo ({MIN_TOTAL_PHOTOS} no total
-                    {isCasal && `, ${MIN_CORPO_PHOTOS_CASAL} de corpo inteiro pro casal`})
+                    — abaixo do mínimo ({MIN_CORPO_PHOTOS} de corpo e {MIN_ROSTO_PHOTOS} de rosto)
                   </>
                 )}
               </p>

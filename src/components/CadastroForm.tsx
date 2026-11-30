@@ -80,10 +80,10 @@ export function CadastroForm({
         <option value="casal">Casal</option>
       </select>
       <p className="-mt-2 text-xs text-muted">
-        Seu perfil só é aprovado com no mínimo 6 fotos no álbum. Perfil
-        casal precisa, além disso, de pelo menos uma foto de corpo
-        inteiro de cada um dos dois — perfil com foto de só uma pessoa
-        não é aceito como casal.
+        Seu perfil só é aprovado com pelo menos 2 fotos de corpo inteiro
+        e 1 foto de rosto. No perfil casal, as fotos de corpo precisam
+        mostrar os dois — perfil com foto de só uma pessoa não é aceito
+        como casal.
       </p>
       <p className="-mt-2 text-xs text-muted">
         <strong className="text-foreground">Perfil casal é uma conta só:</strong> vocês

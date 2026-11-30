@@ -70,10 +70,10 @@ export default function RegrasPage() {
             5. Perfis e fotos do álbum
           </h2>
           <p className="mt-2">
-            Sua verificação só é aprovada com no mínimo 6 fotos no álbum.
-            Perfil casal precisa, além disso, de pelo menos uma foto de
-            corpo inteiro de cada um dos dois — perfil com foto de só uma
-            pessoa não é aceito como casal.
+            Sua verificação só é aprovada com pelo menos 2 fotos de corpo
+            inteiro e 1 foto de rosto. No perfil casal, as fotos de corpo
+            precisam mostrar os dois — perfil com foto de só uma pessoa não é
+            aceito como casal.
           </p>
         </section>
 
