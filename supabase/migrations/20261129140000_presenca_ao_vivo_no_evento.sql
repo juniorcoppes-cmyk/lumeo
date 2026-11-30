@@ -29,7 +29,7 @@ as $$
     join users u on u.id = r.user_id
    where r.event_id = p_event_id
      and r.checked_in_at is not null
-     and r.status <> 'cancelled'
+     and r.status is distinct from 'cancelled'  -- 'is distinct from' não some com status nulo/vazio
      and coalesce(u.hidden, false) = false
      and is_verified(auth.uid())
    order by r.checked_in_at desc;
