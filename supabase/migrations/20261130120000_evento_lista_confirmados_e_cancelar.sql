@@ -9,6 +9,11 @@
 
 begin;
 
+-- drop antes do create: `create or replace` não deixa mudar as colunas de
+-- retorno de uma função existente. É nova aqui, mas o drop deixa o script
+-- seguro pra rodar de novo sem erro de "cannot change return type".
+drop function if exists event_confirmed_attendees(uuid);
+
 -- Confirmados do evento, visível a qualquer verificado (inclui a própria
 -- pessoa; esconde perfis ocultos). A tela usa isto pra contagem e lista.
 create or replace function event_confirmed_attendees(p_event_id uuid)
