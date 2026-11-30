@@ -157,6 +157,93 @@ export async function convidarPorSelo(formData: FormData) {
   revalidatePath(`/eventos/${eventId}`);
 }
 
+// Admin: convida todos os membros verificados que ainda não têm convite.
+export async function convidarComunidade(formData: FormData) {
+  const eventId = formData.get("event_id") as string;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("invite_community_to_event", { p_event_id: eventId });
+  if (error) {
+    redirect(`/eventos/${eventId}?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidatePath(`/eventos/${eventId}`);
+}
+
+// Admin: convida um perfil específico.
+export async function convidarPerfil(formData: FormData) {
+  const eventId = formData.get("event_id") as string;
+  const userId = formData.get("user_id") as string;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("invite_profile_to_event", {
+    p_event_id: eventId,
+    p_user_id: userId,
+  });
+  if (error) {
+    redirect(`/eventos/${eventId}?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidatePath(`/eventos/${eventId}`);
+}
+
+// Admin: desconvida um perfil (remove o convite; volta a ser convidável).
+export async function desconvidarPerfil(formData: FormData) {
+  const eventId = formData.get("event_id") as string;
+  const userId = formData.get("user_id") as string;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("uninvite_profile_from_event", {
+    p_event_id: eventId,
+    p_user_id: userId,
+  });
+  if (error) {
+    redirect(`/eventos/${eventId}?error=${encodeURIComponent(error.message)}`);
+  }
+  revalidatePath(`/eventos/${eventId}`);
+}
+
+// Convidado: confirma presença ("eu vou") ou ignora. Reusa respond_invite
+// (aceito/recusado) e marca o aviso de convite deste evento como lido.
+export async function responderConvite(formData: FormData) {
+  const eventId = formData.get("event_id") as string;
+  const inviteId = formData.get("invite_id") as string;
+  const status = formData.get("status") as string;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/login");
+
+  const { error } = await supabase.rpc("respond_invite", {
+    p_invite_id: inviteId,
+    p_status: status,
+  });
+  if (error) {
+    redirect(`/eventos/${eventId}?error=${encodeURIComponent(error.message)}`);
+  }
+
+  await supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", user.id)
+    .eq("type", "event_invite")
+    .eq("related_event_id", eventId)
+    .is("read_at", null);
+
+  revalidatePath(`/eventos/${eventId}`);
+}
+
 export async function gerarLinkConvite(formData: FormData) {
   const eventId = formData.get("event_id") as string;
   const supabase = await createClient();

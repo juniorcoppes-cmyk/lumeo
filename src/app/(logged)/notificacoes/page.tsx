@@ -13,7 +13,7 @@ export default async function NotificacoesPage() {
 
   const { data: notifications } = await supabase
     .from("notifications")
-    .select("id, type, content, related_user_id, related_post_id, read_at, created_at")
+    .select("id, type, content, related_user_id, related_post_id, related_event_id, read_at, created_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -25,9 +25,12 @@ export default async function NotificacoesPage() {
     type: string;
     related_post_id: string | null;
     related_user_id: string | null;
+    related_event_id: string | null;
   }): string | null {
     // Pedido pra ver fotos: leva pra MINHA página de Perfil, onde eu aprovo.
     if (n.type === "photo_request") return "/perfil";
+    // Convite de evento: leva ao evento, onde confirma presença ou ignora.
+    if (n.related_event_id) return `/eventos/${n.related_event_id}`;
     if (n.related_post_id) return `/feed#post-${n.related_post_id}`;
     if (n.related_user_id) return `/perfil/${n.related_user_id}`;
     return null;

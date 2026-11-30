@@ -6,7 +6,16 @@ import { EventMeta } from "@/components/EventMeta";
 import { createClient } from "@/lib/supabase/server";
 import { getUser } from "@/lib/supabase/get-user";
 import { effectiveSubscriptionStatus } from "@/lib/subscription";
-import { convidarPorSelo, fazerCheckin, gerarLinkConvite, inscrever } from "./actions";
+import {
+  convidarComunidade,
+  convidarPerfil,
+  convidarPorSelo,
+  desconvidarPerfil,
+  fazerCheckin,
+  gerarLinkConvite,
+  inscrever,
+  responderConvite,
+} from "./actions";
 
 export default async function EventoDetalhePage({
   params,
@@ -141,6 +150,26 @@ export default async function EventoDetalhePage({
     checked_in_at: string;
   }[];
 
+  // Convite que ESTE usuário recebeu pra este evento (pra confirmar/ignorar).
+  const { data: receivedInvite } = await supabase
+    .from("event_invites")
+    .select("id, status")
+    .eq("event_id", id)
+    .eq("invitee_id", user.id)
+    .maybeSingle();
+
+  // Painel do admin: comunidade com status de convite neste evento.
+  const { data: communityInvites } = profile?.is_admin
+    ? await supabase.rpc("event_community_invites", { p_event_id: id })
+    : { data: [] };
+  const convidaveis = (communityInvites ?? []) as {
+    user_id: string;
+    name: string;
+    invite_id: string | null;
+    invite_status: string | null;
+  }[];
+  const naoConvidados = convidaveis.filter((c) => !c.invite_id).length;
+
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       {storyUrl.data?.signedUrl && (
@@ -187,6 +216,36 @@ export default async function EventoDetalhePage({
       {event.description && <p className="mt-2 text-foreground/90">{event.description}</p>}
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+
+      {receivedInvite && (
+        <div className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft/40 p-4">
+          {receivedInvite.status === "accepted" ? (
+            <p className="text-sm font-medium text-green-400">
+              ✓ Você confirmou presença neste evento.
+            </p>
+          ) : (
+            <>
+              <p className="text-sm text-foreground">
+                Você foi convidado para este evento.
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <form action={responderConvite}>
+                  <input type="hidden" name="event_id" value={event.id} />
+                  <input type="hidden" name="invite_id" value={receivedInvite.id} />
+                  <input type="hidden" name="status" value="accepted" />
+                  <button type="submit" className="btn-primary">Confirmar presença</button>
+                </form>
+                <form action={responderConvite}>
+                  <input type="hidden" name="event_id" value={event.id} />
+                  <input type="hidden" name="invite_id" value={receivedInvite.id} />
+                  <input type="hidden" name="status" value="declined" />
+                  <button type="submit" className="btn-secondary">Ignorar</button>
+                </form>
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {registration ? (
         <div className="mt-6 text-sm text-muted">
@@ -309,6 +368,71 @@ export default async function EventoDetalhePage({
                   <ExperienceBadge level={attendee.experience_level} />
                 </li>
               ),
+            )}
+          </ul>
+        </div>
+      )}
+
+      {profile?.is_admin && (
+        <div className="mt-10 border-t border-line pt-6">
+          <h2 className="text-lg">Convidar a comunidade</h2>
+          <p className="mt-1 text-sm text-muted">
+            O convite chega como notificação, e a pessoa confirma presença ou
+            ignora. Quem já foi convidado não recebe de novo; dá pra desconvidar.
+            Quem entrar depois aparece aqui pra você convidar.
+          </p>
+          <form action={convidarComunidade} className="mt-3">
+            <input type="hidden" name="event_id" value={event.id} />
+            <button
+              type="submit"
+              disabled={naoConvidados === 0}
+              className="btn-primary disabled:opacity-50"
+            >
+              {naoConvidados > 0
+                ? `Convidar todos que faltam (${naoConvidados})`
+                : "Todos já foram convidados"}
+            </button>
+          </form>
+
+          <ul className="mt-4 flex flex-col divide-y divide-line">
+            {convidaveis.map((c) => (
+              <li key={c.user_id} className="flex items-center justify-between gap-2 py-2">
+                <Link
+                  href={`/perfil/${c.user_id}`}
+                  className="text-sm font-medium text-foreground no-underline hover:text-accent"
+                >
+                  {c.name}
+                </Link>
+                {c.invite_id ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted">
+                      {c.invite_status === "accepted"
+                        ? "✓ confirmou"
+                        : c.invite_status === "declined"
+                          ? "ignorou"
+                          : "convidado"}
+                    </span>
+                    <form action={desconvidarPerfil}>
+                      <input type="hidden" name="event_id" value={event.id} />
+                      <input type="hidden" name="user_id" value={c.user_id} />
+                      <button type="submit" className="text-xs text-red-400 hover:underline">
+                        Desconvidar
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <form action={convidarPerfil}>
+                    <input type="hidden" name="event_id" value={event.id} />
+                    <input type="hidden" name="user_id" value={c.user_id} />
+                    <button type="submit" className="btn-secondary !px-3 !py-1 !text-xs">
+                      Convidar
+                    </button>
+                  </form>
+                )}
+              </li>
+            ))}
+            {convidaveis.length === 0 && (
+              <li className="py-2 text-sm text-muted">Nenhum membro verificado ainda.</li>
             )}
           </ul>
         </div>
