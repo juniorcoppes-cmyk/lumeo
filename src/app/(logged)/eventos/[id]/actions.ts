@@ -103,7 +103,14 @@ export async function inscrever(formData: FormData) {
   }
 
   if (registrationError) {
-    redirect(`/eventos/${eventId}?error=${encodeURIComponent(registrationError)}`);
+    // O detalhe técnico (ex.: erro do Asaas) vai pro log do servidor, não pra
+    // tela — o usuário vê só uma mensagem amigável, sem vazar interno.
+    console.error("inscrever falhou:", registrationError);
+    redirect(
+      `/eventos/${eventId}?error=${encodeURIComponent(
+        "Não consegui concluir sua inscrição agora. Tente de novo em instantes — se continuar, fale com o suporte.",
+      )}`,
+    );
   }
 
   revalidatePath(`/eventos/${eventId}`);
