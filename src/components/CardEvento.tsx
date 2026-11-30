@@ -30,32 +30,39 @@ export function CardEvento({
 
   return (
     <li
-      className={`overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_-12px_rgba(214,82,79,0.25)] ${
+      className={`overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_8px_24px_-12px_rgba(214,82,79,0.25)] transition-colors hover:border-accent ${
         passado ? "opacity-75" : ""
       }`}
     >
-      {evento.thumbUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={evento.thumbUrl} alt="" className="aspect-[16/9] w-full object-cover" />
-      )}
-      <div className="p-4">
-        <Link href={`/eventos/${evento.id}`} className="text-lg font-medium">
-          {evento.title}
-        </Link>
-        <EventMeta
-          eventDate={evento.event_date}
-          location={evento.location}
-          address={evento.address}
-          className="mt-2"
-        />
-        <p className="mt-2 text-sm text-muted">
-          {passado
-            ? `${preco} · ${Number(evento.confirmed_count)} ${
-                Number(evento.confirmed_count) === 1 ? "pessoa foi" : "pessoas foram"
-              }`
-            : `${preco} · ${vagas > 0 ? `${vagas} vagas restantes` : "Esgotado"}`}
-        </p>
-      </div>
+      {/* O CARD INTEIRO é o link (antes só o título era, e ninguém percebia
+          que dava pra clicar). O botão embaixo deixa a ação óbvia. */}
+      <Link href={`/eventos/${evento.id}`} className="block no-underline">
+        {evento.thumbUrl && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={evento.thumbUrl} alt="" className="aspect-[16/9] w-full object-cover" />
+        )}
+        <div className="p-4">
+          <h3 className="text-lg font-medium text-foreground">{evento.title}</h3>
+          <EventMeta
+            eventDate={evento.event_date}
+            location={evento.location}
+            address={evento.address}
+            className="mt-2"
+          />
+          <p className="mt-2 text-sm text-muted">
+            {passado
+              ? `${preco} · ${Number(evento.confirmed_count)} ${
+                  Number(evento.confirmed_count) === 1 ? "pessoa foi" : "pessoas foram"
+                }`
+              : `${preco} · ${vagas > 0 ? `${vagas} vagas restantes` : "Esgotado"}`}
+          </p>
+          <span
+            className={`mt-4 block w-full text-center ${passado ? "btn-secondary" : "btn-primary"}`}
+          >
+            {passado ? "Ver detalhes" : "Ver evento e confirmar presença →"}
+          </span>
+        </div>
+      </Link>
     </li>
   );
 }
