@@ -22,9 +22,12 @@ export default async function NotificacoesPage() {
   // - senão, se há alguém relacionado, vai pro perfil de quem interagiu;
   // - senão, não vira link.
   function destino(n: {
+    type: string;
     related_post_id: string | null;
     related_user_id: string | null;
   }): string | null {
+    // Pedido pra ver fotos: leva pra MINHA página de Perfil, onde eu aprovo.
+    if (n.type === "photo_request") return "/perfil";
     if (n.related_post_id) return `/feed#post-${n.related_post_id}`;
     if (n.related_user_id) return `/perfil/${n.related_user_id}`;
     return null;
