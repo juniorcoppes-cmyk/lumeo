@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { formatarDataHora } from "@/lib/datas";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
+import { WhatsAppInviteButton } from "@/components/WhatsAppInviteButton";
 import { aprovarELiberar, updateRequestStatus } from "./actions";
 
 type AccessRequest = {
@@ -86,6 +87,12 @@ export default async function AdminSolicitacoesPage() {
                       /cadastro/dados?code={r.invite.invite_code}
                     </code>
                     <CopyLinkButton path={`/cadastro/dados?code=${r.invite.invite_code}`} />
+                    {r.contact_type === "whatsapp" && (
+                      <WhatsAppInviteButton
+                        phone={r.contact_value}
+                        path={`/cadastro/dados?code=${r.invite.invite_code}`}
+                      />
+                    )}
                   </div>
                 )}
               </div>
