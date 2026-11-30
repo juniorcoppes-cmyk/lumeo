@@ -45,6 +45,13 @@ create trigger notify_event_invite_trigger
   after insert on event_invites
   for each row execute function notify_event_invite();
 
+-- Backstop contra convite em dobro (clique duplo): ninguém é convidado duas
+-- vezes pro mesmo evento. Só vale pra convite com destinatário — convite por
+-- LINK (invitee_id nulo) pode ter vários. Entra limpo (ainda não há convites).
+create unique index if not exists event_invites_evento_convidado_uniq
+  on event_invites (event_id, invitee_id)
+  where invitee_id is not null;
+
 -- Lista pro painel do admin: toda a comunidade verificada com o status do
 -- convite neste evento (sem convite = convidável; com convite = dá pra
 -- desconvidar). Newcomers aparecem sozinhos: são verificados sem convite.
@@ -55,7 +62,7 @@ language sql security definer stable set search_path = public as $$
     from users u
     left join event_invites i
       on i.event_id = p_event_id and i.invitee_id = u.id
-   where (select is_admin from users where id = auth.uid())
+   where coalesce((select is_admin from users where id = auth.uid()), false)
      and u.verification_badge_id is not null
      and coalesce(u.is_support_channel, false) = false
      and u.id <> auth.uid()
@@ -67,7 +74,7 @@ create or replace function invite_community_to_event(p_event_id uuid)
 returns integer language plpgsql security definer set search_path = public as $$
 declare v_count integer;
 begin
-  if not (select is_admin from users where id = auth.uid()) then
+  if not coalesce((select is_admin from users where id = auth.uid()), false) then
     raise exception 'Só admin pode convidar a comunidade';
   end if;
   with ins as (
@@ -91,7 +98,7 @@ end; $$;
 create or replace function invite_profile_to_event(p_event_id uuid, p_user_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not (select is_admin from users where id = auth.uid()) then
+  if not coalesce((select is_admin from users where id = auth.uid()), false) then
     raise exception 'Só admin pode convidar';
   end if;
   insert into event_invites (event_id, inviter_id, invitee_id)
@@ -106,11 +113,15 @@ end; $$;
 create or replace function uninvite_profile_from_event(p_event_id uuid, p_user_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not (select is_admin from users where id = auth.uid()) then
+  if not coalesce((select is_admin from users where id = auth.uid()), false) then
     raise exception 'Só admin pode desconvidar';
   end if;
   delete from event_invites
    where event_id = p_event_id and invitee_id = p_user_id;
+
+  -- apaga também o aviso "Você foi convidado…", pra não ficar órfão na caixa.
+  delete from notifications
+   where user_id = p_user_id and type = 'event_invite' and related_event_id = p_event_id;
 end; $$;
 
 revoke execute on function event_community_invites(uuid) from public, anon;
