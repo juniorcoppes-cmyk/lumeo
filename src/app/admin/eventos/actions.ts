@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { saoPauloParaUtc } from "@/lib/datas";
 
@@ -148,20 +149,31 @@ export async function updateEvent(formData: FormData) {
     plus_price: plusPrice,
   };
 
+  // Guarda o erro pra MOSTRAR na tela (antes falhava em silêncio). redirect()
+  // fica fora do try porque ele funciona lançando — dentro do try seria "pego".
+  let erro: string | null = null;
+
   if (storyPhoto && storyPhoto.size > 0) {
     const path = await uploadEventPhoto(supabase, eventId, storyPhoto, "story");
     if (path) updates.photo_story_path = path;
+    else erro = "Não consegui subir a foto vertical (story). Tente de novo.";
   }
-  if (landscapePhoto && landscapePhoto.size > 0) {
+  if (!erro && landscapePhoto && landscapePhoto.size > 0) {
     const path = await uploadEventPhoto(supabase, eventId, landscapePhoto, "landscape");
     if (path) updates.photo_landscape_path = path;
+    else erro = "Não consegui subir a foto horizontal (paisagem). Tente de novo.";
   }
 
-  await supabase.from("events").update(updates).eq("id", eventId);
+  if (!erro) {
+    const { error } = await supabase.from("events").update(updates).eq("id", eventId);
+    if (error) erro = `Não consegui salvar: ${error.message}`;
+  }
 
   revalidatePath("/admin/eventos");
   revalidatePath("/eventos");
   revalidatePath(`/eventos/${eventId}`);
+
+  redirect(`/admin/eventos?${erro ? `erro=${encodeURIComponent(erro)}` : "salvo=1"}`);
 }
 
 export async function deleteEvent(formData: FormData) {

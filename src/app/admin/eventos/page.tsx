@@ -18,7 +18,12 @@ function isPlusActive(
   return status === "active" || status === "overdue";
 }
 
-export default async function AdminEventosPage() {
+export default async function AdminEventosPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ salvo?: string; erro?: string }>;
+}) {
+  const { salvo, erro } = await searchParams;
   const supabase = await createClient();
 
   const { data: events } = await supabase
@@ -31,6 +36,17 @@ export default async function AdminEventosPage() {
   return (
     <main className="mx-auto max-w-3xl px-6 py-16">
       <h1 className="text-2xl">Eventos (admin)</h1>
+
+      {salvo && (
+        <p className="mt-4 rounded-xl border border-green-700/50 bg-green-900/20 p-3 text-sm text-green-200">
+          Alterações salvas. ✓
+        </p>
+      )}
+      {erro && (
+        <p className="mt-4 rounded-xl border border-red-800/50 bg-red-900/20 p-3 text-sm text-red-300">
+          {erro}
+        </p>
+      )}
 
       <CompressingForm
         action={createEvent}
