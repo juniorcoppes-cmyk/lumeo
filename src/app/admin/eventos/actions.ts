@@ -10,14 +10,22 @@ async function uploadEventPhoto(
   file: File,
   slot: "story" | "landscape",
 ) {
-  const ext = file.name.split(".").pop() || "jpg";
-  const path = `${eventId}/${slot}.${ext}`;
+  const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+  // Caminho ÚNICO por upload (carimbo de tempo). Trocar a foto no mesmo caminho
+  // fazia o CDN do Supabase continuar servindo a imagem antiga em cache — a
+  // pessoa subia a nova e não via mudar. Com caminho novo a cada vez, a imagem
+  // nova aparece na hora. (Não apagamos o arquivo antigo: um evento duplicado
+  // pode compartilhar a arte do original, e apagar sumiria dos dois.)
+  const path = `${eventId}/${slot}-${Date.now()}.${ext}`;
 
   const { error } = await supabase.storage
     .from("event-photos")
     .upload(path, file, { upsert: true });
 
-  if (error) return null;
+  if (error) {
+    console.error("upload de foto do evento falhou:", error.message);
+    return null;
+  }
   return path;
 }
 
