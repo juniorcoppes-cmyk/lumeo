@@ -134,10 +134,13 @@ export async function convidarComunidade(formData: FormData) {
   revalidatePath(`/eventos/${eventId}`);
 }
 
-// Admin: convida um perfil específico.
+// Admin: convida um perfil específico, com valor especial (desconto) opcional.
 export async function convidarPerfil(formData: FormData) {
   const eventId = formData.get("event_id") as string;
   const userId = formData.get("user_id") as string;
+  const precoRaw = (formData.get("custom_price") as string)?.trim();
+  // Aceita "30" ou "30,00"; vazio = valor normal do evento.
+  const customPrice = precoRaw ? Number(precoRaw.replace(",", ".")) : null;
   const supabase = await createClient();
   const {
     data: { user },
@@ -147,6 +150,7 @@ export async function convidarPerfil(formData: FormData) {
   const { error } = await supabase.rpc("invite_profile_to_event", {
     p_event_id: eventId,
     p_user_id: userId,
+    p_custom_price: Number.isFinite(customPrice as number) ? customPrice : null,
   });
   if (error) {
     redirect(`/eventos/${eventId}?error=${encodeURIComponent(error.message)}`);

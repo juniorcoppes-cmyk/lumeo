@@ -158,7 +158,7 @@ export default async function EventoDetalhePage({
   // Convite que ESTE usuário recebeu pra este evento (pra confirmar/ignorar).
   const { data: receivedInvite } = await supabase
     .from("event_invites")
-    .select("id, status")
+    .select("id, status, custom_price")
     .eq("event_id", id)
     .eq("invitee_id", user.id)
     .maybeSingle();
@@ -172,6 +172,7 @@ export default async function EventoDetalhePage({
     name: string;
     invite_id: string | null;
     invite_status: string | null;
+    custom_price: number | null;
   }[];
   const naoConvidados = convidaveis.filter((c) => !c.invite_id).length;
 
@@ -234,6 +235,11 @@ export default async function EventoDetalhePage({
             <p className="text-sm font-medium text-green-300">
               ✓ Presença confirmada! Você está na lista deste evento.
             </p>
+            {receivedInvite?.custom_price !== null && receivedInvite?.custom_price !== undefined && (
+              <p className="mt-1 text-sm text-foreground">
+                Seu valor especial: <strong className="text-accent">R$ {Number(receivedInvite.custom_price).toFixed(2)}</strong>
+              </p>
+            )}
             <form action={cancelarPresenca} className="mt-2">
               <input type="hidden" name="event_id" value={event.id} />
               <button type="submit" className="text-xs text-red-400 hover:underline">
@@ -244,7 +250,17 @@ export default async function EventoDetalhePage({
         ) : (
           <div className="mt-6 rounded-2xl border border-accent/40 bg-accent-soft/40 p-4">
             {receivedInvite && receivedInvite.status !== "declined" && (
-              <p className="text-sm text-foreground">Você foi convidado para este evento. 🎉</p>
+              <p className="text-sm text-foreground">
+                Você foi convidado para este evento. 🎉
+                {receivedInvite.custom_price !== null && (
+                  <>
+                    {" "}
+                    <strong className="text-accent">
+                      Seu valor especial: R$ {Number(receivedInvite.custom_price).toFixed(2)}
+                    </strong>
+                  </>
+                )}
+              </p>
             )}
             {isFull && (
               <p className="mt-1 text-sm text-on-accent-soft">
@@ -363,7 +379,10 @@ export default async function EventoDetalhePage({
           <p className="mt-1 text-sm text-muted">
             O convite chega como notificação, e a pessoa confirma presença ou
             ignora. Quem já foi convidado não recebe de novo; dá pra desconvidar.
-            Quem entrar depois aparece aqui pra você convidar.
+            Quem entrar depois aparece aqui pra você convidar. No convite
+            individual, dá pra pôr um <strong className="text-foreground">valor especial</strong>{" "}
+            (desconto) só pra aquela pessoa — em branco, vale o preço normal
+            (R$ {Number(event.price).toFixed(2)}).
           </p>
           <form action={convidarComunidade} className="mt-3">
             <input type="hidden" name="event_id" value={event.id} />
@@ -395,6 +414,7 @@ export default async function EventoDetalhePage({
                         : c.invite_status === "declined"
                           ? "ignorou"
                           : "convidado"}
+                      {c.custom_price !== null && ` · R$ ${Number(c.custom_price).toFixed(2)}`}
                     </span>
                     <form action={desconvidarPerfil}>
                       <input type="hidden" name="event_id" value={event.id} />
@@ -405,9 +425,17 @@ export default async function EventoDetalhePage({
                     </form>
                   </div>
                 ) : (
-                  <form action={convidarPerfil}>
+                  <form action={convidarPerfil} className="flex items-center gap-1">
                     <input type="hidden" name="event_id" value={event.id} />
                     <input type="hidden" name="user_id" value={c.user_id} />
+                    <input
+                      type="number"
+                      name="custom_price"
+                      min={0}
+                      step="0.01"
+                      placeholder="R$ (opc.)"
+                      className="input !w-24 !px-2 !py-1 !text-xs"
+                    />
                     <button type="submit" className="btn-secondary !px-3 !py-1 !text-xs">
                       Convidar
                     </button>
