@@ -119,21 +119,45 @@ export async function updateEvent(formData: FormData) {
   const description = (formData.get("description") as string)?.trim() || null;
   const plusPriceRaw = formData.get("plus_price") as string;
   const plusPrice = plusPriceRaw?.trim() ? Number(plusPriceRaw) : null;
+  const storyPhoto = formData.get("story_photo") as File | null;
+  const landscapePhoto = formData.get("landscape_photo") as File | null;
 
   const supabase = await createClient();
-  await supabase
-    .from("events")
-    .update({
-      title,
-      event_date: saoPauloParaUtc(eventDate),
-      location,
-      address,
-      capacity,
-      price,
-      description,
-      plus_price: plusPrice,
-    })
-    .eq("id", eventId);
+
+  // Texto e fotos salvos JUNTOS, num clique só. A foto só muda se uma nova foi
+  // escolhida (campo vazio = mantém a atual).
+  const updates: {
+    title: string;
+    event_date: string;
+    location: string;
+    address: string | null;
+    capacity: number;
+    price: number;
+    description: string | null;
+    plus_price: number | null;
+    photo_story_path?: string;
+    photo_landscape_path?: string;
+  } = {
+    title,
+    event_date: saoPauloParaUtc(eventDate),
+    location,
+    address,
+    capacity,
+    price,
+    description,
+    plus_price: plusPrice,
+  };
+
+  if (storyPhoto && storyPhoto.size > 0) {
+    const path = await uploadEventPhoto(supabase, eventId, storyPhoto, "story");
+    if (path) updates.photo_story_path = path;
+  }
+  if (landscapePhoto && landscapePhoto.size > 0) {
+    const path = await uploadEventPhoto(supabase, eventId, landscapePhoto, "landscape");
+    if (path) updates.photo_landscape_path = path;
+  }
+
+  await supabase.from("events").update(updates).eq("id", eventId);
 
   revalidatePath("/admin/eventos");
   revalidatePath("/eventos");

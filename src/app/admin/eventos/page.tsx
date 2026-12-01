@@ -7,7 +7,6 @@ import {
   createEvent,
   deleteEvent,
   updateEvent,
-  updateEventPhotos,
   updateRegistrationStatus,
 } from "./actions";
 
@@ -105,7 +104,11 @@ export default async function AdminEventosPage() {
 
             <details className="mt-2">
               <summary className="cursor-pointer text-sm text-accent no-underline">Editar evento</summary>
-              <form action={updateEvent} className="mt-3 flex flex-col gap-3 text-sm">
+              <CompressingForm
+                action={updateEvent}
+                imageFields={["story_photo", "landscape_photo"]}
+                className="mt-3 flex flex-col gap-3 text-sm"
+              >
                 <input type="hidden" name="event_id" value={event.id} />
                 <input
                   type="text"
@@ -168,13 +171,28 @@ export default async function AdminEventosPage() {
                 <textarea
                   name="description"
                   defaultValue={event.description ?? ""}
-                  rows={3}
+                  rows={4}
                   className="input"
                 />
-                <button type="submit" className="btn-secondary self-start">
-                  Salvar alterações
+
+                {/* Fotos no MESMO formulário do texto — um botão só salva tudo.
+                    Antes a foto tinha um "Salvar" separado e a pessoa não achava.
+                    Campo vazio = mantém a foto atual. */}
+                <label className="flex flex-col gap-1 text-muted">
+                  {event.photo_story_path ? "Trocar foto story (vertical)" : "Foto story (vertical)"}
+                  <EditableImageInput name="story_photo" aspect={9 / 16} className="text-sm" />
+                </label>
+                <label className="flex flex-col gap-1 text-muted">
+                  {event.photo_landscape_path
+                    ? "Trocar foto paisagem (horizontal)"
+                    : "Foto paisagem (horizontal)"}
+                  <EditableImageInput name="landscape_photo" aspect={16 / 9} className="text-sm" />
+                </label>
+
+                <button type="submit" className="btn-primary self-start">
+                  Salvar alterações (texto e fotos)
                 </button>
-              </form>
+              </CompressingForm>
             </details>
 
             <p className="mt-2 text-sm text-muted">
@@ -187,25 +205,6 @@ export default async function AdminEventosPage() {
             {event.description && (
               <p className="mt-1 whitespace-pre-line text-sm text-muted">{event.description}</p>
             )}
-
-            <CompressingForm
-              action={updateEventPhotos}
-              imageFields={["story_photo", "landscape_photo"]}
-              className="mt-3 flex flex-wrap items-end gap-3 text-sm"
-            >
-              <input type="hidden" name="event_id" value={event.id} />
-              <label className="flex flex-col gap-1 text-muted">
-                {event.photo_story_path ? "Trocar foto story" : "Foto story"}
-                <EditableImageInput name="story_photo" aspect={9 / 16} className="text-sm" />
-              </label>
-              <label className="flex flex-col gap-1 text-muted">
-                {event.photo_landscape_path ? "Trocar foto paisagem" : "Foto paisagem"}
-                <EditableImageInput name="landscape_photo" aspect={16 / 9} className="text-sm" />
-              </label>
-              <button type="submit" className="btn-secondary">
-                Salvar fotos
-              </button>
-            </CompressingForm>
 
             <ul className="mt-3 flex flex-col gap-2">
               {[...(event.event_registrations ?? [])]
