@@ -185,7 +185,7 @@ export default async function AdminEventosPage() {
               )}
             </p>
             {event.description && (
-              <p className="mt-1 text-sm text-muted">{event.description}</p>
+              <p className="mt-1 whitespace-pre-line text-sm text-muted">{event.description}</p>
             )}
 
             <CompressingForm

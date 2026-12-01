@@ -218,7 +218,11 @@ export default async function EventoDetalhePage({
           )}
         </p>
       )}
-      {event.description && <p className="mt-2 text-foreground/90">{event.description}</p>}
+      {event.description && (
+        // whitespace-pre-line: preserva as quebras de linha/parágrafos exatamente
+        // como foram digitados (o <p> normal juntaria tudo numa linha só).
+        <p className="mt-2 whitespace-pre-line text-foreground/90">{event.description}</p>
+      )}
 
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
