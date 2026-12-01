@@ -5,10 +5,25 @@
 -- só pra ela (ex.: R$ 30 em vez de R$ 40). Pelo LINK e no "convidar todos", o
 -- valor é o normal do evento. Como o app não cobra, o valor é informativo — a
 -- pessoa vê "seu valor" e paga no local.
+--
+-- Revisão da extensão (01/12): corrigidos dois bugs reais — (1) o valor saía em
+-- formato americano ("150.00") porque to_char com 'D' usa a região do servidor;
+-- agora força o padrão brasileiro "1.500,00"; (2) reconvidar não atualizava o
+-- preço (o "não existe" ignorava em silêncio) — agora, se já há convite e um
+-- valor é informado, o preço é atualizado. Verifiquei no código do banco que
+-- (3) convidado não tem caminho de UPDATE pro próprio preço (só respond_invite,
+-- que mexe só no status) e (4) a policy de SELECT só deixa cada um ver o
+-- próprio convite, então preço diferenciado não vaza. A trava abaixo é seguro
+-- extra pra quando houver pagamento.
 
 begin;
 
 alter table event_invites add column if not exists custom_price numeric;
+
+-- Não aceita valor negativo.
+alter table event_invites drop constraint if exists event_invites_custom_price_chk;
+alter table event_invites add constraint event_invites_custom_price_chk
+  check (custom_price is null or custom_price >= 0);
 
 -- Convidar um perfil com valor especial opcional (null = valor normal).
 -- Precisa de drop porque a assinatura muda (novo parâmetro).
@@ -23,12 +38,21 @@ begin
   if not coalesce((select is_admin from users where id = auth.uid()), false) then
     raise exception 'Só admin pode convidar';
   end if;
+
+  -- Já convidado: só atualiza o preço se um valor foi informado (antes
+  -- ignorava em silêncio e o admin não via o novo valor pegar).
+  if exists (
+    select 1 from event_invites where event_id = p_event_id and invitee_id = p_user_id
+  ) then
+    if p_custom_price is not null then
+      update event_invites set custom_price = p_custom_price
+       where event_id = p_event_id and invitee_id = p_user_id;
+    end if;
+    return;
+  end if;
+
   insert into event_invites (event_id, inviter_id, invitee_id, custom_price)
-  select p_event_id, auth.uid(), p_user_id, p_custom_price
-   where not exists (
-     select 1 from event_invites i
-      where i.event_id = p_event_id and i.invitee_id = p_user_id
-   )
+  values (p_event_id, auth.uid(), p_user_id, p_custom_price)
   on conflict do nothing;
 end; $$;
 
@@ -48,7 +72,9 @@ language sql security definer stable set search_path = public as $$
    order by (i.id is not null), u.name;
 $$;
 
--- O aviso de convite menciona o valor especial, quando houver.
+-- O aviso de convite menciona o valor especial, quando houver. Formato BR:
+-- to_char dá "1,500.00" (vírgula de milhar, ponto decimal) e o translate troca
+-- os separadores pra "1.500,00".
 create or replace function notify_event_invite()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare v_title text;
@@ -60,13 +86,33 @@ begin
       new.invitee_id, 'event_invite',
       'Você foi convidado para ' || coalesce(v_title, 'um evento')
         || case when new.custom_price is not null
-                then ' — seu valor: R$ ' || to_char(new.custom_price, 'FM999990D00')
+                then ' — seu valor: R$ ' ||
+                     translate(to_char(new.custom_price, 'FM999,999,990.00'), ',.', '.,')
                 else '' end,
       new.inviter_id, new.event_id
     );
   end if;
   return new;
 end; $$;
+
+-- Seguro: só admin altera o valor de um convite já criado. Não atrapalha o
+-- respond_invite (que muda só o status) nem o convite via função acima (que
+-- roda como admin). Vale pra quando houver pagamento ligado.
+create or replace function guard_invite_price()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.custom_price is distinct from old.custom_price
+     and auth.uid() is not null
+     and not coalesce((select is_admin from users where id = auth.uid()), false) then
+    raise exception 'Só admin pode alterar o valor do convite';
+  end if;
+  return new;
+end; $$;
+
+drop trigger if exists trg_guard_invite_price on event_invites;
+create trigger trg_guard_invite_price
+  before update on event_invites
+  for each row execute function guard_invite_price();
 
 revoke execute on function invite_profile_to_event(uuid, uuid, numeric) from public, anon;
 grant execute on function invite_profile_to_event(uuid, uuid, numeric) to authenticated;
