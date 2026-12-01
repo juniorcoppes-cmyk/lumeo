@@ -95,23 +95,27 @@ begin
   return new;
 end; $$;
 
--- Seguro: só admin altera o valor de um convite já criado. Não atrapalha o
--- respond_invite (que muda só o status) nem o convite via função acima (que
--- roda como admin). Vale pra quando houver pagamento ligado.
+-- Seguro: só admin define o valor de um convite — tanto ao CRIAR quanto ao
+-- alterar. A policy "invites insert own" deixa qualquer logado inserir convite
+-- direto na tabela (via API), então sem cobrir o INSERT alguém poderia se
+-- autoconvidar com custom_price = 0. Não atrapalha o respond_invite (muda só o
+-- status), o convite via função acima (roda como admin), nem o link/selo (que
+-- inserem sem preço). Vale pra quando houver pagamento ligado.
 create or replace function guard_invite_price()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  if new.custom_price is distinct from old.custom_price
-     and auth.uid() is not null
-     and not coalesce((select is_admin from users where id = auth.uid()), false) then
-    raise exception 'Só admin pode alterar o valor do convite';
+  if auth.uid() is not null
+     and not coalesce((select is_admin from users where id = auth.uid()), false)
+     and ((tg_op = 'INSERT' and new.custom_price is not null)
+       or (tg_op = 'UPDATE' and new.custom_price is distinct from old.custom_price)) then
+    raise exception 'Só admin pode definir o valor do convite';
   end if;
   return new;
 end; $$;
 
 drop trigger if exists trg_guard_invite_price on event_invites;
 create trigger trg_guard_invite_price
-  before update on event_invites
+  before insert or update on event_invites
   for each row execute function guard_invite_price();
 
 revoke execute on function invite_profile_to_event(uuid, uuid, numeric) from public, anon;
